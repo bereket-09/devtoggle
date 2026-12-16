@@ -42,6 +42,13 @@ The grant survives reboots and lasts until you uninstall the app. Reinstalling w
 
 Bank-safe turns USB and wireless debugging off, so any adb session drops (logcat, Android Studio deploys, `scrcpy`). The app warns you before this happens, and asks you to confirm if the phone is on USB with debugging on or has wireless debugging on. The tile and widget switch at once without asking, because that is their purpose. Switching to Dev turns USB debugging on again; you may be asked to re-accept the computer's RSA key.
 
+### Samsung / One UI notes (tested on a Galaxy A34, Android 17)
+
+- After switching back to Dev with the cable still plugged in, One UI may not restart adb over that cable. Unplug and replug it, then tap **Allow** if it asks.
+- If notifications are off for DevToggle, One UI also blocks its toasts. The tile still works, and its colour and subtitle show the mode. To get the toasts and the auto-revert notification, allow notifications for DevToggle.
+- `adb shell cmd statusbar click-tile …` does nothing on One UI, so you have to tap the tile by hand to test it.
+- To check what the app changed, use `adb shell dumpsys settings | grep -A12 "name:development_settings_enabled pkg:app.devtoggle"`, which lists each change with a timestamp and the package that made it.
+
 ## Caveats
 
 - This hides Developer options. It does **not** hide root, an unlocked bootloader, a custom ROM, a failing Play Integrity verdict, emulator signs or hooking frameworks. Some banking apps check those too, and they will still refuse to run.

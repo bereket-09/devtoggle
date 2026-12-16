@@ -6,11 +6,15 @@ import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import android.util.Log
+import android.widget.Toast
 
 /** Quick Settings tile: active = Dev mode, inactive = bank-safe. One tap flips it. */
 class DevTileService : TileService() {
 
     override fun onStartListening() = render()
+
+    private companion object { const val TAG = "DevToggle" }
 
     override fun onTileAdded() = render()
 
@@ -20,6 +24,9 @@ class DevTileService : TileService() {
             return
         }
         DevMode.toggle(this)
+        val dev = DevMode.isDev(this)
+        Log.i(TAG, "tile click -> " + if (dev) "dev" else "bank-safe")
+        Toast.makeText(this, if (dev) R.string.toast_dev else R.string.toast_safe, Toast.LENGTH_SHORT).show()
         render()
     }
 

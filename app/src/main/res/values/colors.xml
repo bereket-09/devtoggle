@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="dev">#E8710A</color>
+    <color name="safe">#1E8E3E</color>
+    <color name="warn">#C5221F</color>
+    <color name="icon_bg">#202124</color>
+</resources>

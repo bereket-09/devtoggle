@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="bank_safe" android:enabled="true"
+        android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_safe_short">
+        <intent android:action="app.devtoggle.shortcut.BANK_SAFE"
+            android:targetPackage="app.devtoggle" android:targetClass="app.devtoggle.ShortcutActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="bank_safe_timed" android:enabled="true"
+        android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_safe_timed_short">
+        <intent android:action="app.devtoggle.shortcut.BANK_SAFE_TIMED"
+            android:targetPackage="app.devtoggle" android:targetClass="app.devtoggle.ShortcutActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="dev" android:enabled="true"
+        android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_dev_short">
+        <intent android:action="app.devtoggle.shortcut.DEV"
+            android:targetPackage="app.devtoggle" android:targetClass="app.devtoggle.ShortcutActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="toggle" android:enabled="true"
+        android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_toggle_short">
+        <intent android:action="app.devtoggle.shortcut.TOGGLE"
+            android:targetPackage="app.devtoggle" android:targetClass="app.devtoggle.ShortcutActivity" />
+    </shortcut>
+</shortcuts>

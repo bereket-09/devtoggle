@@ -23,13 +23,14 @@ class ToggleWidget : AppWidgetProvider() {
         private fun views(ctx: Context): RemoteViews {
             val dev = DevMode.isDev(ctx)
             return RemoteViews(ctx.packageName, R.layout.widget).apply {
+                setImageViewResource(R.id.widget_icon, if (dev) R.drawable.ic_code else R.drawable.ic_shield)
                 setTextViewText(
                     R.id.widget_label,
-                    ctx.getString(if (dev) R.string.mode_dev_short else R.string.mode_safe_short)
+                    ctx.getString(if (dev) R.string.mode_dev_short else R.string.mode_normal_short)
                 )
                 setInt(
                     R.id.widget_root, "setBackgroundResource",
-                    if (dev) R.drawable.widget_bg_dev else R.drawable.widget_bg_safe
+                    if (dev) R.drawable.widget_bg_dev else R.drawable.widget_bg_normal
                 )
                 setOnClickPendingIntent(
                     R.id.widget_root,

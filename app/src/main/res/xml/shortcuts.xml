@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
-    <shortcut android:shortcutId="bank_safe" android:enabled="true"
-        android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_safe_short">
-        <intent android:action="app.devtoggle.shortcut.BANK_SAFE"
+    <shortcut android:shortcutId="normal" android:enabled="true"
+        android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_normal_short">
+        <intent android:action="app.devtoggle.shortcut.NORMAL"
             android:targetPackage="app.devtoggle" android:targetClass="app.devtoggle.ShortcutActivity" />
     </shortcut>
-    <shortcut android:shortcutId="bank_safe_timed" android:enabled="true"
-        android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_safe_timed_short">
-        <intent android:action="app.devtoggle.shortcut.BANK_SAFE_TIMED"
+    <shortcut android:shortcutId="normal_timed" android:enabled="true"
+        android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_normal_timed_short">
+        <intent android:action="app.devtoggle.shortcut.NORMAL_TIMED"
             android:targetPackage="app.devtoggle" android:targetClass="app.devtoggle.ShortcutActivity" />
     </shortcut>
     <shortcut android:shortcutId="dev" android:enabled="true"

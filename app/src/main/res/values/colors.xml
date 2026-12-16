@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="dev">#E8710A</color>
-    <color name="safe">#1E8E3E</color>
-    <color name="warn">#C5221F</color>
-    <color name="icon_bg">#202124</color>
+    <color name="dev">#F59E0B</color>
+    <color name="normal">#22C55E</color>
+    <color name="icon_bg">#14161B</color>
+    <color name="bg">#F5F6F8</color>
 </resources>

@@ -1,57 +1,105 @@
 # DevToggle
 
-One tap to turn Android **Developer options** off before opening a banking app, and one tap to turn them back on. You no longer have to tap "Build number" seven times.
+**One tap to hide Android Developer options, one tap to bring them back.**
 
-It writes the three `Settings.Global` keys behind Developer options:
+Many banking, payment, government-ID and streaming apps refuse to open while Developer options are on. If you build Android apps, you keep switching them off before opening those apps and then tapping "Build number" seven times to get them back. DevToggle replaces that with one tap, and can do it for you automatically.
 
-| Key | Bank-safe | Dev |
+<p align="center">
+  <img src="docs/screenshots/dev-mode.png" width="260" alt="Dev mode">
+  &nbsp;
+  <img src="docs/screenshots/normal-mode.png" width="260" alt="Normal mode">
+  &nbsp;
+  <img src="docs/screenshots/tile-and-notification.png" width="260" alt="Quick Settings tile and status notification">
+</p>
+
+## What it does
+
+DevToggle has two modes:
+
+| | Dev mode | Normal mode |
 |---|---|---|
-| `development_settings_enabled` | 0 | 1 |
-| `adb_enabled` (USB debugging) | 0 | 1 |
-| `adb_wifi_enabled` (wireless debugging, Android 11+) | 0 | restored to what it was |
+| Developer options | on | off |
+| USB debugging | on | off |
+| Wireless debugging (Android 11+) | as you left it | off |
 
-The app writes these keys itself instead of using the switch in Settings. The Settings switch resets every individual developer option. Writing the keys leaves those options alone, so your animation scales, "Stay awake", USB config and other settings come back as they were when you switch to Dev again.
+The app writes the three system settings behind these switches directly (`development_settings_enabled`, `adb_enabled`, `adb_wifi_enabled`). The switch in Settings resets all your individual developer options when you turn it off. DevToggle doesn't, so your animation scales, "Stay awake", USB configuration and so on are all still there when you come back to Dev mode.
 
-## Build and install
+### Ways to switch
 
-Requires JDK 17+ and the Android SDK (`local.properties` → `sdk.dir`).
+- **Quick Settings tile.** Swipe down and tap it. The tile is lit with `</>` in Dev mode and shows a shield in Normal mode. Long-press it to open the app.
+- **Status notification.** Every switch posts a notification. In Normal mode it stays in the shade, with **Dev mode** and **Dev in 10 min** buttons.
+- **Normal mode for a while.** Pick 5, 10 or 30 minutes or an hour. Dev mode comes back by itself, even after a reboot.
+- **Home-screen widget.** A 1×1 DEV / NORMAL button.
+- **App icon shortcuts.** Long-press the DevToggle icon for Normal mode, Normal 10 min, Dev mode and Toggle.
+
+### Auto-switch for apps (optional, off by default)
+
+<p align="center">
+  <img src="docs/screenshots/auto-switch.png" width="260" alt="Auto-switch card">
+  &nbsp;
+  <img src="docs/screenshots/app-picker.png" width="260" alt="Choosing apps">
+</p>
+
+Choose the apps that complain. When one of them comes to the front, DevToggle switches to Normal mode. A few minutes after you leave it (1, 2, 5 or 10, your choice), Dev mode comes back. A manual switch to Normal is never undone automatically.
+
+It uses **Usage access** to see which app is in front. It deliberately does not use an accessibility service, because many banking apps refuse to run while an unknown one is enabled.
+
+An app that checks the moment it starts can still notice before the switch happens. For those apps, tap **Shortcut** next to the app in the picker. That adds a home-screen icon that switches to Normal mode first and then opens the app, so it always works.
+
+## Install
+
+You need JDK 17+ and the Android SDK (set `sdk.dir` in `local.properties`).
 
 ```bash
 ./gradlew assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## One-time permission grant
+## One-time setup
 
-The app needs `WRITE_SECURE_SETTINGS`. A normal app cannot request this permission; you grant it once over adb:
+<img src="docs/screenshots/setup.png" width="220" align="right" alt="Setup screen">
+
+Android only lets a computer grant the permission to change these settings. You do it once, with the phone connected over USB debugging:
 
 ```bash
 adb shell pm grant app.devtoggle android.permission.WRITE_SECURE_SETTINGS
 ```
 
-The grant survives reboots and lasts until you uninstall the app. Reinstalling with `adb install -r` keeps it. The main screen shows whether the permission is granted. If it is not, the screen shows this exact command with a Copy button.
+The app shows this exact command, with Copy and Share buttons, and moves on by itself once the permission arrives. The grant survives reboots and lasts until you uninstall the app. Updating with `adb install -r` keeps it.
 
-## Ways to switch
+Optional, for Auto-switch: allow Usage access in the app, or run
 
-- **Quick Settings tile (main one):** swipe down twice, tap the pencil (edit), and drag **Dev mode** into your tiles. On Android 13+ you can use the **Add Quick Settings tile** button in the app instead. Tap the tile to flip between Dev and Bank-safe. The tile is lit in Dev mode, and long-pressing it opens the app.
-- **App shortcuts:** long-press the app icon to get *Bank-safe*, *Bank-safe 10 min*, *Dev mode* and *Toggle*. You can drag any of these to the home screen.
-- **Widget:** long-press the home screen, open Widgets, and add **DevToggle**, a 1×1 button that shows DEV or SAFE.
-- **Bank-safe for 10 min, then Dev:** this option is in the app and in the shortcuts. It turns dev mode off and sets a timer that turns Dev back on. While the timer runs, a notification offers **Dev now** and **Stay bank-safe**. A pending timer is re-armed after a reboot.
+```bash
+adb shell appops set app.devtoggle GET_USAGE_STATS allow
+```
 
-## Using it while connected over adb
+To add the tile, use **Add** in the app's setup checklist (Android 13+), or swipe down, tap the pencil and drag **Dev mode** into your tiles.
 
-Bank-safe turns USB and wireless debugging off, so any adb session drops (logcat, Android Studio deploys, `scrcpy`). The app warns you before this happens, and asks you to confirm if the phone is on USB with debugging on or has wireless debugging on. The tile and widget switch at once without asking, because that is their purpose. Switching to Dev turns USB debugging on again; you may be asked to re-accept the computer's RSA key.
+<br clear="right">
 
-### Samsung / One UI notes (tested on a Galaxy A34, Android 17)
+## Good to know
 
-- After switching back to Dev with the cable still plugged in, One UI may not restart adb over that cable. Unplug and replug it, then tap **Allow** if it asks.
-- If notifications are off for DevToggle, One UI also blocks its toasts. The tile still works, and its colour and subtitle show the mode. To get the toasts and the auto-revert notification, allow notifications for DevToggle.
-- `adb shell cmd statusbar click-tile …` does nothing on One UI, so you have to tap the tile by hand to test it.
-- To check what the app changed, use `adb shell dumpsys settings | grep -A12 "name:development_settings_enabled pkg:app.devtoggle"`, which lists each change with a timestamp and the package that made it.
+- **adb disconnects in Normal mode.** Normal mode turns USB and wireless debugging off, so logcat, Android Studio deploys and `scrcpy` disconnect. When adb looks connected, the app warns you and asks before switching. After switching back to Dev, some phones (Samsung, for example) need the cable unplugged and replugged before adb returns.
+- **Reopen apps that already complained.** An app that is already open may only check when it starts. Switch first, then fully close the app and open it again.
+- **This hides Developer options, nothing else.** It does not hide root, an unlocked bootloader, a custom ROM, a failing Play Integrity verdict or hooking frameworks. Apps that check for those will still refuse to run. Without root, no app can keep Developer options on and hide them from other apps, because any app can read these settings.
+- **Some OEM settings are untouched.** Some Android versions from phone makers (MIUI/HyperOS, some ColorOS builds) have extra "USB debugging (Security settings)" switches that DevToggle leaves alone.
+- **Checking what changed:**
+  ```bash
+  adb shell dumpsys settings | grep -A12 "name:development_settings_enabled pkg:app.devtoggle"
+  ```
+  This lists each change, with the time and the app that made it.
 
-## Caveats
+## How it's built
 
-- This hides Developer options. It does **not** hide root, an unlocked bootloader, a custom ROM, a failing Play Integrity verdict, emulator signs or hooking frameworks. Some banking apps check those too, and they will still refuse to run.
-- An app that is already open may only check when it starts. Switch to Bank-safe first, then fully close the banking app and reopen it.
-- Without root there is no way to keep Developer options on and hide them from particular apps. Any app can read these global settings. Root hiding modules (Magisk/LSPosed) are the only route to that.
-- Some OEM skins (MIUI/HyperOS, some ColorOS builds) have their own "USB debugging (Security settings)" toggles that this app does not touch.
+Kotlin, Jetpack Compose (Material 3), no other dependencies. minSdk 26, targetSdk 36. Tested on a Galaxy A34 (Android 17, One UI) and an Android 15 emulator.
+
+| File | Role |
+|---|---|
+| `DevMode.kt` | Reads and writes the settings; remembers debugging flags |
+| `DevTileService.kt` | Quick Settings tile |
+| `Status.kt` | Status notification |
+| `Revert.kt` | "Normal mode for a while" timer |
+| `Watch.kt`, `WatchService.kt` | Auto-switch for apps (foreground service, Usage access) |
+| `ShortcutActivity.kt` | App icon shortcuts and per-app Normal-mode shortcuts |
+| `ToggleWidget.kt` | Home-screen widget |
+| `ui/` | Compose screens: setup, main, app picker |

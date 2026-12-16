@@ -3,20 +3,29 @@ package app.devtoggle
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.util.Log
-import android.widget.Toast
 
-/** Quick Settings tile: active = Dev mode, inactive = bank-safe. One tap flips it. */
+/**
+ * Quick Settings tile. Lit with a </> icon in Dev mode, dim with a shield in Normal mode.
+ * One tap flips it; long-press opens the app. Feedback is the status notification.
+ */
 class DevTileService : TileService() {
 
-    override fun onStartListening() = render()
+    override fun onStartListening() {
+        markAdded(true)
+        render()
+    }
 
-    private companion object { const val TAG = "DevToggle" }
+    override fun onTileAdded() {
+        markAdded(true)
+        render()
+    }
 
-    override fun onTileAdded() = render()
+    override fun onTileRemoved() = markAdded(false)
 
     override fun onClick() {
         if (!DevMode.hasPermission(this)) {
@@ -24,9 +33,7 @@ class DevTileService : TileService() {
             return
         }
         DevMode.toggle(this)
-        val dev = DevMode.isDev(this)
-        Log.i(TAG, "tile click -> " + if (dev) "dev" else "bank-safe")
-        Toast.makeText(this, if (dev) R.string.toast_dev else R.string.toast_safe, Toast.LENGTH_SHORT).show()
+        Log.i(TAG, "tile click -> " + if (DevMode.isDev(this)) "dev" else "normal mode")
         render()
     }
 
@@ -35,21 +42,27 @@ class DevTileService : TileService() {
         val granted = DevMode.hasPermission(this)
         val dev = DevMode.isDev(this)
         // Not STATE_UNAVAILABLE when ungranted: an unavailable tile ignores taps, and the
-        // tap is what opens the app to show the grant command.
+        // tap is what opens the app to show the setup steps.
         tile.state = if (granted && dev) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.label = getString(R.string.tile_label)
-        if (Build.VERSION.SDK_INT >= 29) {
-            tile.subtitle = getString(
-                when {
-                    !granted -> R.string.tile_needs_grant
-                    dev -> R.string.tile_sub_dev
-                    Revert.pendingAt(this) > 0 -> R.string.tile_sub_safe_timed
-                    else -> R.string.tile_sub_safe
-                }
-            )
-        }
+        tile.icon = Icon.createWithResource(this, if (dev) R.drawable.ic_code else R.drawable.ic_shield)
+        tile.label = getString(if (dev) R.string.tile_label_dev else R.string.tile_label_normal)
+        val sub = getString(
+            when {
+                !granted -> R.string.tile_needs_grant
+                dev -> R.string.tile_sub_dev
+                Revert.pendingAt(this) > 0 -> R.string.tile_sub_normal_timed
+                DevMode.isAutoNormal(this) -> R.string.tile_sub_normal_auto
+                else -> R.string.tile_sub_normal
+            }
+        )
+        if (Build.VERSION.SDK_INT >= 29) tile.subtitle = sub
+        if (Build.VERSION.SDK_INT >= 30) tile.stateDescription = sub
         tile.updateTile()
+        Log.d(TAG, "tile render: " + if (dev) "dev" else "normal")
     }
+
+    private fun markAdded(added: Boolean) =
+        getSharedPreferences("devtoggle", MODE_PRIVATE).edit().putBoolean(P_TILE_ADDED, added).apply()
 
     @SuppressLint("StartActivityAndCollapseDeprecated")
     private fun openApp() {
@@ -62,5 +75,10 @@ class DevTileService : TileService() {
             @Suppress("DEPRECATION")
             startActivityAndCollapse(intent)
         }
+    }
+
+    companion object {
+        private const val TAG = "DevToggle"
+        const val P_TILE_ADDED = "tile_added"
     }
 }

@@ -25,6 +25,7 @@ object DevMode {
     private const val PREFS = "devtoggle"
     private const val P_SAVED_ADB = "saved_adb"
     private const val P_SAVED_ADB_WIFI = "saved_adb_wifi"
+    private const val P_AUTO_NORMAL = "auto_normal"
 
     data class State(val dev: Boolean, val adb: Boolean, val adbWifi: Boolean)
 
@@ -46,33 +47,44 @@ object DevMode {
     fun isDev(ctx: Context) = state(ctx).dev
 
     /**
+     * True while normal mode was switched on automatically (by the app watcher or a
+     * Normal-mode app shortcut), so the watcher may switch back to Dev by itself.
+     * A manual normal mode is never undone automatically.
+     */
+    fun isAutoNormal(ctx: Context) = prefs(ctx).getBoolean(P_AUTO_NORMAL, false)
+
+    /**
      * Dev options OFF, USB and wireless debugging OFF. Remembers which debugging
      * flags were on so [goDev] can put them back.
      * Returns false if the permission is missing.
      */
-    fun goBankSafe(ctx: Context): Boolean {
+    fun goNormal(ctx: Context, auto: Boolean = false): Boolean {
         if (!hasPermission(ctx)) return false
         val now = state(ctx)
-        // Only remember flags while we are in Dev mode; a second bank-safe tap must not
+        val p = prefs(ctx).edit()
+        // Only remember flags while we are in Dev mode; a second normal mode tap must not
         // overwrite the remembered "on" flags with the current "off" ones.
         if (now.dev || now.adb || now.adbWifi) {
-            prefs(ctx).edit()
-                .putBoolean(P_SAVED_ADB, now.adb)
-                .putBoolean(P_SAVED_ADB_WIFI, now.adbWifi)
-                .apply()
+            p.putBoolean(P_SAVED_ADB, now.adb).putBoolean(P_SAVED_ADB_WIFI, now.adbWifi)
         }
+        // Already Normal by hand: an automatic switch must not make it "auto".
+        val wasManualNormal = !now.dev && !isAutoNormal(ctx)
+        p.putBoolean(P_AUTO_NORMAL, auto && !wasManualNormal).apply()
         val cr = ctx.contentResolver
         // Debugging first, then the master switch, as Settings does.
         if (Build.VERSION.SDK_INT >= 30) Settings.Global.putInt(cr, KEY_ADB_WIFI, 0)
         Settings.Global.putInt(cr, KEY_ADB, 0)
         Settings.Global.putInt(cr, KEY_DEV, 0)
+        // Switching to Normal by hand means "stay there": drop any running timer
+        // (normalFor starts its own timer right after this).
+        if (!auto) Revert.cancel(ctx)
         refreshSurfaces(ctx)
         return true
     }
 
     /**
      * Dev options ON, USB debugging ON, wireless debugging back to what it was
-     * before the last bank-safe switch.
+     * before the last normal mode switch.
      */
     fun goDev(ctx: Context): Boolean {
         if (!hasPermission(ctx)) return false
@@ -83,29 +95,36 @@ object DevMode {
         if (Build.VERSION.SDK_INT >= 30 && p.getBoolean(P_SAVED_ADB_WIFI, false)) {
             Settings.Global.putInt(cr, KEY_ADB_WIFI, 1)
         }
+        p.edit().putBoolean(P_AUTO_NORMAL, false).apply()
         Revert.cancel(ctx)
         refreshSurfaces(ctx)
         return true
     }
 
-    fun toggle(ctx: Context): Boolean = if (isDev(ctx)) goBankSafe(ctx) else goDev(ctx)
+    fun toggle(ctx: Context): Boolean = if (isDev(ctx)) goNormal(ctx) else goDev(ctx)
 
     /**
-     * True when switching to bank-safe would cut an adb session that may be in use:
+     * True when switching to normal mode would cut an adb session that may be in use:
      * debugging is on and the phone is on USB, or wireless debugging is on.
      */
     fun adbLikelyInUse(ctx: Context): Boolean {
         val s = state(ctx)
         if (s.adbWifi) return true
         if (!s.adb) return false
+        // Sticky USB_STATE broadcast: "connected" and "adb" say a computer has an adb link.
+        val usb = ctx.registerReceiver(null, IntentFilter("android.hardware.usb.action.USB_STATE"))
+        if (usb != null) return usb.getBooleanExtra("connected", false) && usb.getBooleanExtra("adb", false)
+        // Fallback: on USB power from a computer.
         val battery = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val plugged = battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
         return plugged == BatteryManager.BATTERY_PLUGGED_USB
     }
 
+    /** Tile, widget, status notification and the watcher's notification. */
     fun refreshSurfaces(ctx: Context) {
         TileService.requestListeningState(ctx, ComponentName(ctx, DevTileService::class.java))
         ToggleWidget.updateAll(ctx)
+        Status.post(ctx)
     }
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

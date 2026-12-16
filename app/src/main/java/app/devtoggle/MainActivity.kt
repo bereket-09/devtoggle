@@ -1,96 +1,119 @@
 package app.devtoggle
 
 import android.Manifest
-import android.app.Activity
-import android.app.AlertDialog
 import android.app.StatusBarManager
+import android.appwidget.AppWidgetManager
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.graphics.drawable.Icon
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import android.view.View
-import android.widget.Button
-import android.widget.TextView
-import android.widget.Toast
-import java.text.DateFormat
-import java.util.Date
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import app.devtoggle.ui.Actions
+import app.devtoggle.ui.AppsScreen
+import app.devtoggle.ui.DevToggleTheme
+import app.devtoggle.ui.MainScreen
+import app.devtoggle.ui.SetupScreen
+import app.devtoggle.ui.Snapshot
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
 
-    private lateinit var modeText: TextView
-    private lateinit var detailText: TextView
-    private lateinit var permText: TextView
-    private lateinit var grantBox: View
-    private lateinit var grantCmd: TextView
-    private lateinit var adbWarn: TextView
-    private lateinit var revertText: TextView
-    private lateinit var btnSafe: Button
-    private lateinit var btnSafeTimed: Button
-    private lateinit var btnDev: Button
+    private var snapshot by mutableStateOf<Snapshot?>(null)
+    private var showApps by mutableStateOf(false)
 
     private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
-        override fun onChange(selfChange: Boolean) = render()
+        override fun onChange(selfChange: Boolean) = refresh()
+    }
+
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if (it) Status.post(this)
+        refresh()
+    }
+
+    private val actions by lazy {
+        Actions(
+            refresh = ::refresh,
+            normal = { DevMode.goNormal(this); refresh() },
+            dev = { DevMode.goDev(this); refresh() },
+            normalFor = { Revert.normalFor(this, it); refresh() },
+            keepNormal = { Revert.cancel(this); DevMode.refreshSurfaces(this); refresh() },
+            copy = { text ->
+                getSystemService(ClipboardManager::class.java)
+                    .setPrimaryClip(ClipData.newPlainText("adb command", text))
+            },
+            share = { text ->
+                startActivity(
+                    Intent.createChooser(
+                        Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text),
+                        null,
+                    )
+                )
+            },
+            allowNotifications = ::allowNotifications,
+            addTile = ::addTile,
+            addWidget = {
+                getSystemService(AppWidgetManager::class.java)
+                    .requestPinAppWidget(ComponentName(this, ToggleWidget::class.java), null, null)
+            },
+            openUsageAccess = ::openUsageAccess,
+            setWatch = { Watch.setEnabled(this, it); refresh() },
+            setGrace = { Watch.setGraceMinutes(this, it); refresh() },
+            openApps = { showApps = true },
+            closeApps = { showApps = false; refresh() },
+            setApps = { apps ->
+                Watch.setApps(this, apps)
+                // Choosing the first app turns Auto-switch on; that is why they are here.
+                if (apps.isNotEmpty() && !Watch.enabled(this)) Watch.setEnabled(this, true)
+                refresh()
+            },
+            pinApp = { ShortcutActivity.pinNormalLaunch(this, it) },
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
-        modeText = findViewById(R.id.mode)
-        detailText = findViewById(R.id.detail)
-        permText = findViewById(R.id.perm)
-        grantBox = findViewById(R.id.grant_box)
-        grantCmd = findViewById(R.id.grant_cmd)
-        adbWarn = findViewById(R.id.adb_warn)
-        revertText = findViewById(R.id.revert)
-        btnSafe = findViewById(R.id.btn_safe)
-        btnSafeTimed = findViewById(R.id.btn_safe_timed)
-        btnDev = findViewById(R.id.btn_dev)
-
-        grantCmd.text = DevMode.grantCommand(this)
-        findViewById<Button>(R.id.btn_copy).setOnClickListener {
-            getSystemService(ClipboardManager::class.java)
-                .setPrimaryClip(ClipData.newPlainText("adb grant", DevMode.grantCommand(this)))
-            Toast.makeText(this, R.string.copied, Toast.LENGTH_SHORT).show()
-        }
-        btnSafe.setOnClickListener { confirmIfAdb { DevMode.goBankSafe(this); render() } }
-        btnSafeTimed.setOnClickListener {
-            confirmIfAdb {
-                askNotificationPermission()
-                Revert.bankSafeFor(this)
-                render()
+        refresh()
+        setContent {
+            DevToggleTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    val s = snapshot ?: return@Surface
+                    when {
+                        !s.granted -> SetupScreen(s, actions)
+                        showApps -> AppsScreen(s, actions)
+                        else -> MainScreen(s, actions)
+                    }
+                }
             }
-        }
-        btnDev.setOnClickListener { DevMode.goDev(this); render() }
-
-        val addTile = findViewById<Button>(R.id.btn_add_tile)
-        if (Build.VERSION.SDK_INT >= 33) {
-            addTile.setOnClickListener {
-                getSystemService(StatusBarManager::class.java).requestAddTileService(
-                    ComponentName(this, DevTileService::class.java),
-                    getString(R.string.tile_label),
-                    Icon.createWithResource(this, R.drawable.ic_tile),
-                    mainExecutor
-                ) { }
-            }
-        } else {
-            addTile.visibility = View.GONE
         }
     }
 
     override fun onResume() {
         super.onResume()
-        val cr = contentResolver
         for (key in listOf(DevMode.KEY_DEV, DevMode.KEY_ADB, DevMode.KEY_ADB_WIFI)) {
-            cr.registerContentObserver(Settings.Global.getUriFor(key), false, observer)
+            contentResolver.registerContentObserver(Settings.Global.getUriFor(key), false, observer)
         }
-        render()
+        Watch.sync(this)  // Usage access may have just been granted in Settings
+        refresh()
     }
 
     override fun onPause() {
@@ -98,64 +121,60 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
-    private fun render() {
-        val s = DevMode.state(this)
-        val granted = DevMode.hasPermission(this)
-
-        modeText.setText(if (s.dev) R.string.mode_dev else R.string.mode_safe)
-        modeText.setTextColor(getColor(if (s.dev) R.color.dev else R.color.safe))
-        detailText.text = getString(
-            R.string.detail,
-            onOff(s.dev), onOff(s.adb),
-            if (Build.VERSION.SDK_INT >= 30) onOff(s.adbWifi) else getString(R.string.na)
+    private fun refresh() {
+        snapshot = Snapshot(
+            granted = DevMode.hasPermission(this),
+            state = DevMode.state(this),
+            autoNormal = DevMode.isAutoNormal(this),
+            revertAt = Revert.pendingAt(this),
+            notificationsOn = Status.enabled(this),
+            tileAdded = getSharedPreferences("devtoggle", MODE_PRIVATE)
+                .getBoolean(DevTileService.P_TILE_ADDED, false),
+            adbInUse = DevMode.adbLikelyInUse(this),
+            watchOn = Watch.enabled(this),
+            watchApps = Watch.apps(this),
+            usageAccess = Watch.hasUsageAccess(this),
+            graceMin = Watch.graceMinutes(this),
+            grantCommand = DevMode.grantCommand(this),
+            usageCommand = Watch.usageGrantCommand(this),
+            canAddTile = Build.VERSION.SDK_INT >= 33,
+            canPinWidget = getSystemService(AppWidgetManager::class.java).isRequestPinAppWidgetSupported,
+            canPinShortcut = ShortcutActivity.canPin(this),
         )
-
-        permText.setText(if (granted) R.string.perm_ok else R.string.perm_missing)
-        permText.setTextColor(getColor(if (granted) R.color.safe else R.color.warn))
-        grantBox.visibility = if (granted) View.GONE else View.VISIBLE
-
-        adbWarn.visibility = if (granted && DevMode.adbLikelyInUse(this)) View.VISIBLE else View.GONE
-
-        val at = Revert.pendingAt(this)
-        revertText.visibility = if (at > 0) View.VISIBLE else View.GONE
-        if (at > 0) {
-            revertText.text = getString(
-                R.string.revert_pending,
-                DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(at))
-            )
-        }
-
-        btnSafe.isEnabled = granted && (s.dev || s.adb || s.adbWifi)
-        btnSafeTimed.isEnabled = granted
-        btnSafeTimed.text = getString(R.string.btn_safe_timed, Revert.DEFAULT_MINUTES)
-        btnDev.isEnabled = granted && !(s.dev && s.adb)
     }
 
-    /** Switching debugging off drops a live adb session; say so before doing it. */
-    private fun confirmIfAdb(action: () -> Unit) {
-        if (!DevMode.adbLikelyInUse(this)) {
-            action(); return
-        }
-        AlertDialog.Builder(this)
-            .setTitle(R.string.adb_confirm_title)
-            .setMessage(R.string.adb_confirm_msg)
-            .setPositiveButton(R.string.adb_confirm_go) { _, _ -> action() }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    private fun askNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= 33 &&
+    private fun allowNotifications() {
+        val prefs = getSharedPreferences("devtoggle", MODE_PRIVATE)
+        val asked = prefs.getBoolean("asked_notifications", false)
+        if (Build.VERSION.SDK_INT >= 33 && !asked &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+            prefs.edit().putBoolean("asked_notifications", true).apply()
+            askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            // Asked before (or turned off by hand): only Settings can turn them back on.
+            startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            )
         }
     }
 
-    override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, results: IntArray) {
-        // The timer was armed before the user answered; re-arm it so the notification appears.
-        if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) Revert.restore(this)
+    private fun addTile() {
+        if (Build.VERSION.SDK_INT < 33) return
+        getSystemService(StatusBarManager::class.java).requestAddTileService(
+            ComponentName(this, DevTileService::class.java),
+            getString(R.string.tile_label),
+            Icon.createWithResource(this, R.drawable.ic_code),
+            mainExecutor,
+        ) { refresh() }
     }
 
-    private fun onOff(b: Boolean) = getString(if (b) R.string.on else R.string.off)
+    private fun openUsageAccess() {
+        val withPkg = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:$packageName"))
+        try {
+            startActivity(withPkg)
+        } catch (e: ActivityNotFoundException) {
+            startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+        }
+    }
 }

@@ -14,6 +14,7 @@ object Watch {
     private const val P_ENABLED = "enabled"
     private const val P_APPS = "apps"
     private const val P_GRACE = "grace_min"
+    private const val P_NOTICE = "notice"
     const val DEFAULT_GRACE_MIN = 2
 
     fun apps(ctx: Context): Set<String> = prefs(ctx).getStringSet(P_APPS, emptySet())!!.toSet()
@@ -33,6 +34,14 @@ object Watch {
     fun graceMinutes(ctx: Context) = prefs(ctx).getInt(P_GRACE, DEFAULT_GRACE_MIN)
 
     fun setGraceMinutes(ctx: Context, min: Int) = prefs(ctx).edit().putInt(P_GRACE, min).apply()
+
+    /** Whether the "Auto-switch is on" notification shows. Off by default: it is noise. */
+    fun showNotice(ctx: Context) = prefs(ctx).getBoolean(P_NOTICE, false)
+
+    fun setShowNotice(ctx: Context, on: Boolean) {
+        prefs(ctx).edit().putBoolean(P_NOTICE, on).apply()
+        sync(ctx)  // the running service re-posts on the matching channel
+    }
 
     /** Usage access: lets the watcher see which app is on screen. */
     fun hasUsageAccess(ctx: Context): Boolean {

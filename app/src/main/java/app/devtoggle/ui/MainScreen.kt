@@ -513,6 +513,23 @@ private fun AutoCard(s: Snapshot, a: Actions) {
                 ) { Text("$m min") }
             }
         }
+        Spacer(Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Show a notification while watching", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "Off: auto-switch works silently. Switch modes from the tile, the widget or the round button.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Switch(
+                checked = s.watchNotice,
+                onCheckedChange = a.setWatchNotice,
+                colors = SwitchDefaults.colors(checkedTrackColor = normalColor(), checkedThumbColor = Color.White),
+            )
+        }
         Spacer(Modifier.height(12.dp))
         Text(
             "An app that checks the moment it starts can still notice. For those, add a shortcut " +

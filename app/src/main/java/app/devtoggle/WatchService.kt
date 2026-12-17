@@ -125,9 +125,16 @@ class WatchService : Service() {
 
     private fun notification(): Notification {
         val nm = getSystemService(NotificationManager::class.java)
+        // Android needs a notification for the service. Hidden by default: it goes to a
+        // channel that is created blocked, so nothing shows and the watcher keeps running.
+        val show = Watch.showNotice(this)
+        val channel = if (show) CHANNEL else CHANNEL_HIDDEN
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, getString(R.string.channel_watch), NotificationManager.IMPORTANCE_MIN)
-                .apply { setShowBadge(false) }
+            if (show) {
+                NotificationChannel(CHANNEL, getString(R.string.channel_watch), NotificationManager.IMPORTANCE_MIN)
+            } else {
+                NotificationChannel(CHANNEL_HIDDEN, getString(R.string.channel_watch_hidden), NotificationManager.IMPORTANCE_NONE)
+            }.apply { setShowBadge(false) }
         )
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
@@ -135,13 +142,14 @@ class WatchService : Service() {
         val stop = PendingIntent.getService(
             this, 1, Intent(this, WatchService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE
         )
-        return Notification.Builder(this, CHANNEL)
+        return Notification.Builder(this, channel)
             .setSmallIcon(R.drawable.ic_shield)
             .setColor(getColor(R.color.normal))
             .setContentTitle(getString(R.string.watch_title))
             .setContentText(resources.getQuantityString(R.plurals.watch_text, watched.size, watched.size))
             .setContentIntent(open)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
             .addAction(Notification.Action.Builder(null, getString(R.string.watch_stop), stop).build())
             .build()
     }
@@ -149,6 +157,7 @@ class WatchService : Service() {
     companion object {
         private const val TAG = "DevToggle"
         private const val CHANNEL = "watch"
+        private const val CHANNEL_HIDDEN = "watch_hidden"
         private const val ID = 3
         private const val POLL_MS = 500L
         const val ACTION_STOP = "app.devtoggle.watch.STOP"

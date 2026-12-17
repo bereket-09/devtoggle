@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import app.devtoggle.ui.A11yScreen
 import app.devtoggle.ui.Actions
 import app.devtoggle.ui.AppsScreen
 import app.devtoggle.ui.DevToggleTheme
@@ -39,6 +40,7 @@ class MainActivity : ComponentActivity() {
 
     private var snapshot by mutableStateOf<Snapshot?>(null)
     private var showApps by mutableStateOf(false)
+    private var showA11y by mutableStateOf(false)
 
     private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) = refresh()
@@ -86,6 +88,10 @@ class MainActivity : ComponentActivity() {
                 refresh()
             },
             pinApp = { ShortcutActivity.pinNormalLaunch(this, it) },
+            setA11y = { A11y.setOn(this, it); refresh() },
+            openA11y = { showA11y = true },
+            closeA11y = { showA11y = false; refresh() },
+            setA11yKeep = { A11y.setKeep(this, it); refresh() },
         )
     }
 
@@ -100,6 +106,7 @@ class MainActivity : ComponentActivity() {
                     when {
                         !s.granted -> SetupScreen(s, actions)
                         showApps -> AppsScreen(s, actions)
+                        showA11y -> A11yScreen(s, actions)
                         else -> MainScreen(s, actions)
                     }
                 }
@@ -112,6 +119,8 @@ class MainActivity : ComponentActivity() {
         for (key in listOf(DevMode.KEY_DEV, DevMode.KEY_ADB, DevMode.KEY_ADB_WIFI)) {
             contentResolver.registerContentObserver(Settings.Global.getUriFor(key), false, observer)
         }
+        // Accessibility services turned on or off in Settings
+        contentResolver.registerContentObserver(Settings.Secure.getUriFor(A11y.KEY_SERVICES), false, observer)
         Watch.sync(this)  // Usage access may have just been granted in Settings
         refresh()
     }
@@ -140,6 +149,11 @@ class MainActivity : ComponentActivity() {
             canAddTile = Build.VERSION.SDK_INT >= 33,
             canPinWidget = getSystemService(AppWidgetManager::class.java).isRequestPinAppWidgetSupported,
             canPinShortcut = ShortcutActivity.canPin(this),
+            a11yOn = A11y.isOn(this),
+            a11yServices = A11y.installed(this),
+            a11yEnabled = A11y.enabled(this),
+            a11yKeep = A11y.keep(this),
+            a11yHeld = A11y.held(this),
         )
     }
 

@@ -1,5 +1,6 @@
 package app.devtoggle.ui
 
+import app.devtoggle.A11y
 import app.devtoggle.DevMode
 
 /** Everything the screens show, read fresh on every change. */
@@ -20,7 +21,15 @@ data class Snapshot(
     val canAddTile: Boolean,
     val canPinWidget: Boolean,
     val canPinShortcut: Boolean,
-)
+    val a11yOn: Boolean,
+    val a11yServices: List<A11y.Svc>,
+    val a11yEnabled: Set<String>,
+    val a11yKeep: Set<String>,
+    val a11yHeld: Set<String>,
+) {
+    /** Services Normal mode turns off (installed, not kept). */
+    val a11yTargets get() = a11yServices.filter { it.component !in a11yKeep }
+}
 
 /** What the screens can ask the activity to do. */
 class Actions(
@@ -41,4 +50,8 @@ class Actions(
     val closeApps: () -> Unit,
     val setApps: (Set<String>) -> Unit,
     val pinApp: (String) -> Unit,
+    val setA11y: (Boolean) -> Unit,
+    val openA11y: () -> Unit,
+    val closeA11y: () -> Unit,
+    val setA11yKeep: (Set<String>) -> Unit,
 )

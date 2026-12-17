@@ -92,6 +92,7 @@ fun MainScreen(s: Snapshot, a: Actions) {
         Debugging(s)
         if (s.revertAt > 0) TimerRunning(s.revertAt, a) else TimerCard(a, guard)
         AutoCard(s, a)
+        A11yCard(s, a)
         if (!s.tileAdded || !s.notificationsOn) Checklist(s, a)
         MoreWays(s, a)
         Footer()
@@ -392,6 +393,73 @@ private fun AutoCard(s: Snapshot, a: Actions) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+@Composable
+private fun A11yCard(s: Snapshot, a: Actions) {
+    val targets = s.a11yTargets
+    SectionCard(
+        title = "Accessibility services",
+        subtitle = "Some banking apps also refuse to open while an accessibility service is on. " +
+            "Normal mode turns them off, Dev mode turns them back on.",
+        trailing = {
+            Switch(
+                checked = s.a11yOn,
+                onCheckedChange = a.setA11y,
+                colors = SwitchDefaults.colors(checkedTrackColor = normalColor(), checkedThumbColor = Color.White),
+            )
+        },
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .clickable(onClick = a.openA11y)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val icons = remember(targets.map { it.component }) {
+                targets.take(4).mapNotNull { drawableBitmap(it.icon, 96) }
+            }
+            if (icons.isEmpty()) {
+                IconBadge(painterResource(R.drawable.ic_shield), normalColor())
+            } else {
+                Box(Modifier.width((28 + 20 * (icons.size - 1)).dp)) {
+                    icons.forEachIndexed { i, img ->
+                        Image(
+                            img, null,
+                            Modifier
+                                .offset(x = (20 * i).dp)
+                                .size(28.dp)
+                                .border(2.dp, MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+                                .clip(CircleShape),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                when {
+                    s.a11yServices.isEmpty() -> "None installed"
+                    targets.isEmpty() -> "All left on"
+                    targets.size == s.a11yServices.size -> "All services (${targets.size})"
+                    else -> "${targets.size} of ${s.a11yServices.size} services"
+                },
+                Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
+            )
+            Text("Edit", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+        }
+        if (s.a11yHeld.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                if (s.a11yHeld.size == 1) "1 service is off until Dev mode."
+                else "${s.a11yHeld.size} services are off until Dev mode.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

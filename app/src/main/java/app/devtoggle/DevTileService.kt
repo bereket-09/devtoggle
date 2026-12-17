@@ -32,6 +32,16 @@ class DevTileService : TileService() {
             openApp()
             return
         }
+        // Turning USB debugging back on from a locked phone would let anyone holding it
+        // plug in a computer; ask for the unlock first. Going to Normal needs no unlock.
+        if (!DevMode.isDev(this) && isLocked) {
+            unlockAndRun { switchNow() }
+            return
+        }
+        switchNow()
+    }
+
+    private fun switchNow() {
         DevMode.toggle(this)
         Log.i(TAG, "tile click -> " + if (DevMode.isDev(this)) "dev" else "normal mode")
         render()

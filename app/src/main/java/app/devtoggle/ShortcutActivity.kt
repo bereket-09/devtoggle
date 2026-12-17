@@ -27,7 +27,11 @@ class ShortcutActivity : Activity() {
         }
         when (intent.action) {
             ACTION_NORMAL -> DevMode.goNormal(this)
-            ACTION_NORMAL_TIMED -> Revert.normalFor(this)
+            ACTION_NORMAL_TIMED -> Revert.normalFor(
+                this,
+                // Optional "minutes" extra (1–240) for custom shortcuts and scripts.
+                intent.getIntExtra(EXTRA_MINUTES, Revert.DEFAULT_MINUTES).coerceIn(1, 240),
+            )
             ACTION_DEV -> DevMode.goDev(this)
             ACTION_LAUNCH_NORMAL -> launchInNormal(intent.getStringExtra(EXTRA_PACKAGE))
             else -> DevMode.toggle(this)
@@ -49,6 +53,7 @@ class ShortcutActivity : Activity() {
         const val ACTION_TOGGLE = "app.devtoggle.shortcut.TOGGLE"
         const val ACTION_NORMAL = "app.devtoggle.shortcut.NORMAL"
         const val ACTION_NORMAL_TIMED = "app.devtoggle.shortcut.NORMAL_TIMED"
+        const val EXTRA_MINUTES = "minutes"
         const val ACTION_DEV = "app.devtoggle.shortcut.DEV"
         const val ACTION_LAUNCH_NORMAL = "app.devtoggle.shortcut.LAUNCH_NORMAL"
         const val EXTRA_PACKAGE = "pkg"

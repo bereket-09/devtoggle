@@ -21,6 +21,7 @@ DevToggle has two modes:
 | Developer options | on | off |
 | USB debugging | on | off |
 | Wireless debugging (Android 11+) | as you left it | off |
+| Accessibility services (optional) | as you left them | off |
 
 The app writes the three system settings behind these switches directly (`development_settings_enabled`, `adb_enabled`, `adb_wifi_enabled`). The switch in Settings resets all your individual developer options when you turn it off. DevToggle doesn't, so your animation scales, "Stay awake", USB configuration and so on are all still there when you come back to Dev mode.
 
@@ -30,7 +31,7 @@ The app writes the three system settings behind these switches directly (`develo
 - **Status notification.** Every switch posts a notification. In Normal mode it stays in the shade, with **Dev mode** and **Dev in 10 min** buttons.
 - **Normal mode for a while.** Pick 5, 10 or 30 minutes or an hour. Dev mode comes back by itself, even after a reboot.
 - **Home-screen widget.** A 1×1 DEV / NORMAL button.
-- **App icon shortcuts.** Long-press the DevToggle icon for Normal mode, Normal 10 min, Dev mode and Toggle.
+- **App icon shortcuts.** Long-press the DevToggle icon for Normal mode, Normal 10 min, Dev mode and Toggle. Automation apps can send `app.devtoggle.shortcut.NORMAL_TIMED` with an int extra `minutes` (1–240) for a different length.
 
 ### Auto-switch for apps (optional, off by default)
 
@@ -45,6 +46,21 @@ Choose the apps that complain. When one of them comes to the front, DevToggle sw
 It uses **Usage access** to see which app is in front. It deliberately does not use an accessibility service, because many banking apps refuse to run while an unknown one is enabled.
 
 An app that checks the moment it starts can still notice before the switch happens. For those apps, tap **Shortcut** next to the app in the picker. That adds a home-screen icon that switches to Normal mode first and then opens the app, so it always works.
+
+### Accessibility services (on by default)
+
+<p align="center">
+  <img src="docs/screenshots/accessibility.png" width="300" alt="Accessibility services card">
+  &nbsp;
+  <img src="docs/screenshots/accessibility-picker.png" width="300" alt="Choosing which services turn off">
+</p>
+
+Some banking apps also refuse to open while an accessibility service is on, because malware uses them to read the screen. Normal mode turns accessibility services off and Dev mode turns them back on, so apps like Dynamic Island-style overlays come back by themselves. This also happens with Auto-switch, shortcuts and the timer.
+
+- **Edit** lists every installed service by name. Untick one to leave it on all the time.
+- The services DevToggle turned off are saved, so the list survives restarts. If you turn a service on by hand while in Normal mode, it gets added to the saved list rather than replacing it. If a service was uninstalled in the meantime, it's dropped.
+- It uses the same one-time permission, so there's nothing new to grant.
+- Restoring writes the service list first and then `accessibility_enabled=1`, because some phone makers' builds only restart services when that flag changes. Tested on Android 15: the restored service was running again straight away. If a service doesn't come back on your phone, turn it off and on once in Settings → Accessibility and tell us which phone it was.
 
 ## Install
 
@@ -80,6 +96,7 @@ To add the tile, use **Add** in the app's setup checklist (Android 13+), or swip
 ## Good to know
 
 - **adb disconnects in Normal mode.** Normal mode turns USB and wireless debugging off, so logcat, Android Studio deploys and `scrcpy` disconnect. When adb looks connected, the app warns you and asks before switching. After switching back to Dev, some phones (Samsung, for example) need the cable unplugged and replugged before adb returns.
+- **Lock screen.** From a locked phone, the tile switches to Normal straight away, but asks you to unlock before switching to Dev. That way nobody holding your phone can turn USB debugging back on.
 - **Reopen apps that already complained.** An app that is already open may only check when it starts. Switch first, then fully close the app and open it again.
 - **This hides Developer options, nothing else.** It does not hide root, an unlocked bootloader, a custom ROM, a failing Play Integrity verdict or hooking frameworks. Apps that check for those will still refuse to run. Without root, no app can keep Developer options on and hide them from other apps, because any app can read these settings.
 - **Some OEM settings are untouched.** Some Android versions from phone makers (MIUI/HyperOS, some ColorOS builds) have extra "USB debugging (Security settings)" switches that DevToggle leaves alone.
@@ -99,7 +116,8 @@ Kotlin, Jetpack Compose (Material 3), no other dependencies. minSdk 26, targetSd
 | `DevTileService.kt` | Quick Settings tile |
 | `Status.kt` | Status notification |
 | `Revert.kt` | "Normal mode for a while" timer |
+| `A11y.kt` | Turns accessibility services off and back on |
 | `Watch.kt`, `WatchService.kt` | Auto-switch for apps (foreground service, Usage access) |
 | `ShortcutActivity.kt` | App icon shortcuts and per-app Normal-mode shortcuts |
 | `ToggleWidget.kt` | Home-screen widget |
-| `ui/` | Compose screens: setup, main, app picker |
+| `ui/` | Compose screens: setup, main, app picker, accessibility picker |

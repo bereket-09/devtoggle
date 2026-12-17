@@ -54,7 +54,8 @@ object DevMode {
     fun isAutoNormal(ctx: Context) = prefs(ctx).getBoolean(P_AUTO_NORMAL, false)
 
     /**
-     * Dev options OFF, USB and wireless debugging OFF. Remembers which debugging
+     * Dev options OFF, USB and wireless debugging OFF, accessibility services OFF
+     * (see [A11y]). Remembers which debugging
      * flags were on so [goDev] can put them back.
      * Returns false if the permission is missing.
      */
@@ -75,6 +76,7 @@ object DevMode {
         if (Build.VERSION.SDK_INT >= 30) Settings.Global.putInt(cr, KEY_ADB_WIFI, 0)
         Settings.Global.putInt(cr, KEY_ADB, 0)
         Settings.Global.putInt(cr, KEY_DEV, 0)
+        A11y.turnOff(ctx)
         // Switching to Normal by hand means "stay there": drop any running timer
         // (normalFor starts its own timer right after this).
         if (!auto) Revert.cancel(ctx)
@@ -84,7 +86,7 @@ object DevMode {
 
     /**
      * Dev options ON, USB debugging ON, wireless debugging back to what it was
-     * before the last normal mode switch.
+     * before the last normal mode switch, accessibility services back on.
      */
     fun goDev(ctx: Context): Boolean {
         if (!hasPermission(ctx)) return false
@@ -95,6 +97,7 @@ object DevMode {
         if (Build.VERSION.SDK_INT >= 30 && p.getBoolean(P_SAVED_ADB_WIFI, false)) {
             Settings.Global.putInt(cr, KEY_ADB_WIFI, 1)
         }
+        A11y.restore(ctx)
         p.edit().putBoolean(P_AUTO_NORMAL, false).apply()
         Revert.cancel(ctx)
         refreshSurfaces(ctx)

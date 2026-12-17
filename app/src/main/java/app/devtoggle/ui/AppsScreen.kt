@@ -78,31 +78,53 @@ private val MONEY = Regex(
     RegexOption.IGNORE_CASE,
 )
 
-private fun loadApps(ctx: Context): List<AppEntry> {
+private fun entry(ctx: Context, pkg: String): AppEntry? = try {
     val pm = ctx.packageManager
+    val label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+    AppEntry(pkg, label, appIcon(ctx, pkg, 96), MONEY.containsMatchIn(label) || MONEY.containsMatchIn(pkg))
+} catch (e: Exception) {
+    null  // uninstalled since it was chosen
+}
+
+private fun loadApps(ctx: Context, have: List<AppEntry>): List<AppEntry> {
+    val known = have.associateBy { it.pkg }
     val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-    return pm.queryIntentActivities(launcher, 0)
+    return ctx.packageManager.queryIntentActivities(launcher, 0)
         .map { it.activityInfo.packageName }
         .distinct()
         .filter { it != ctx.packageName }
-        .map { pkg ->
-            val label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
-            AppEntry(pkg, label, appIcon(ctx, pkg, 96), MONEY.containsMatchIn(label) || MONEY.containsMatchIn(pkg))
-        }
+        .mapNotNull { known[it] ?: entry(ctx, it) }
         .sortedBy { it.label.lowercase() }
+}
+
+/** Full list from the last visit, so the picker opens instantly the next time. */
+private object AppCache {
+    @Volatile var all: List<AppEntry>? = null
 }
 
 @Composable
 fun AppsScreen(s: Snapshot, a: Actions) {
     BackHandler(onBack = a.closeApps)
     val ctx = LocalContext.current
-    var apps by remember { mutableStateOf<List<AppEntry>?>(null) }
-    var query by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) { apps = withContext(Dispatchers.Default) { loadApps(ctx) } }
-    val selected = s.watchApps
     // Sections use the choice as it was when the screen opened, so a row doesn't jump
     // away from under your finger when you tick it.
     val initial = remember { s.watchApps }
+    var apps by remember { mutableStateOf(AppCache.all) }
+    var loadingRest by remember { mutableStateOf(true) }
+    var query by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        // Chosen apps first (a handful, quick), then every other app in the background.
+        if (apps == null) {
+            apps = withContext(Dispatchers.Default) {
+                initial.mapNotNull { entry(ctx, it) }.sortedBy { it.label.lowercase() }
+            }
+        }
+        val all = withContext(Dispatchers.Default) { loadApps(ctx, apps.orEmpty()) }
+        AppCache.all = all
+        apps = all
+        loadingRest = false
+    }
+    val selected = s.watchApps
 
     Column(Modifier.fillMaxSize().systemBarsPadding()) {
         Row(Modifier.padding(start = 4.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -153,6 +175,22 @@ fun AppsScreen(s: Snapshot, a: Actions) {
             section("Chosen", chosen, selected, s.canPinShortcut, toggle, a.pinApp)
             section("Suggested", suggested, selected, s.canPinShortcut, toggle, a.pinApp)
             section("All apps", rest, selected, s.canPinShortcut, toggle, a.pinApp)
+            if (loadingRest && AppCache.all == null) {
+                item(key = "loading") {
+                    Row(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            "Loading your other apps…", style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
         }
     }
 }

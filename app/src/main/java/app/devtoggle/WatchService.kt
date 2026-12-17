@@ -80,6 +80,8 @@ class WatchService : Service() {
         } else {
             startForeground(ID, n)
         }
+        // An earlier build used a second channel; drop it once nothing is posted on it.
+        runCatching { getSystemService(NotificationManager::class.java).deleteNotificationChannel(OLD_CHANNEL) }
         handler.removeCallbacks(tick)
         if (getSystemService(PowerManager::class.java).isInteractive) handler.post(tick)
         return START_STICKY
@@ -125,16 +127,11 @@ class WatchService : Service() {
 
     private fun notification(): Notification {
         val nm = getSystemService(NotificationManager::class.java)
-        // Android needs a notification for the service. Hidden by default: it goes to a
-        // channel that is created blocked, so nothing shows and the watcher keeps running.
-        val show = Watch.showNotice(this)
-        val channel = if (show) CHANNEL else CHANNEL_HIDDEN
+        // Android needs a notification for the service and keeps it at least LOW, so it
+        // sits quietly in the shade. The user can turn the channel off; the watcher keeps going.
         nm.createNotificationChannel(
-            if (show) {
-                NotificationChannel(CHANNEL, getString(R.string.channel_watch), NotificationManager.IMPORTANCE_MIN)
-            } else {
-                NotificationChannel(CHANNEL_HIDDEN, getString(R.string.channel_watch_hidden), NotificationManager.IMPORTANCE_NONE)
-            }.apply { setShowBadge(false) }
+            NotificationChannel(Watch.CHANNEL, getString(R.string.channel_watch), NotificationManager.IMPORTANCE_LOW)
+                .apply { setShowBadge(false) }
         )
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
@@ -142,7 +139,7 @@ class WatchService : Service() {
         val stop = PendingIntent.getService(
             this, 1, Intent(this, WatchService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE
         )
-        return Notification.Builder(this, channel)
+        return Notification.Builder(this, Watch.CHANNEL)
             .setSmallIcon(R.drawable.ic_shield)
             .setColor(getColor(R.color.normal))
             .setContentTitle(getString(R.string.watch_title))
@@ -156,8 +153,7 @@ class WatchService : Service() {
 
     companion object {
         private const val TAG = "DevToggle"
-        private const val CHANNEL = "watch"
-        private const val CHANNEL_HIDDEN = "watch_hidden"
+        private const val OLD_CHANNEL = "watch_hidden"
         private const val ID = 3
         private const val POLL_MS = 500L
         const val ACTION_STOP = "app.devtoggle.watch.STOP"

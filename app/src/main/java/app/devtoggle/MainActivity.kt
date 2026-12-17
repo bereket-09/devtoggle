@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
             openUsageAccess = ::openUsageAccess,
             setWatch = { Watch.setEnabled(this, it); refresh() },
             setGrace = { Watch.setGraceMinutes(this, it); refresh() },
-            setWatchNotice = { Watch.setShowNotice(this, it); refresh() },
+            openWatchNotice = { startActivity(Watch.noticeSettings(this)) },
             openApps = { showApps = true },
             closeApps = { showApps = false; refresh() },
             setApps = { apps ->
@@ -145,7 +145,7 @@ class MainActivity : ComponentActivity() {
             watchApps = Watch.apps(this),
             usageAccess = Watch.hasUsageAccess(this),
             graceMin = Watch.graceMinutes(this),
-            watchNotice = Watch.showNotice(this),
+            watchNotice = Watch.noticeShown(this),
             grantCommand = DevMode.grantCommand(this),
             usageCommand = Watch.usageGrantCommand(this),
             canAddTile = Build.VERSION.SDK_INT >= 33,

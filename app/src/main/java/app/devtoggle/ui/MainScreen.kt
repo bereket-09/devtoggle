@@ -516,9 +516,11 @@ private fun AutoCard(s: Snapshot, a: Actions) {
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Show a notification while watching", style = MaterialTheme.typography.bodyLarge)
+                Text("Notification while watching", style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    "Off: auto-switch works silently. Switch modes from the tile, the widget or the round button.",
+                    if (s.watchNotice) "Android shows one for any app that runs in the background. " +
+                        "Turn it off on the next screen; auto-switch keeps working."
+                    else "Hidden. Auto-switch still works; switch modes from the tile, widget or round button.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -526,7 +528,7 @@ private fun AutoCard(s: Snapshot, a: Actions) {
             Spacer(Modifier.width(12.dp))
             Switch(
                 checked = s.watchNotice,
-                onCheckedChange = a.setWatchNotice,
+                onCheckedChange = { a.openWatchNotice() },
                 colors = SwitchDefaults.colors(checkedTrackColor = normalColor(), checkedThumbColor = Color.White),
             )
         }

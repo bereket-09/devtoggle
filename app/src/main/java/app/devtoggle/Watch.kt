@@ -1,9 +1,11 @@
 package app.devtoggle
 
 import android.app.AppOpsManager
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.os.Process
+import android.provider.Settings
 
 /**
  * Auto-switch settings: which apps to watch, whether watching is on, and how long
@@ -14,7 +16,6 @@ object Watch {
     private const val P_ENABLED = "enabled"
     private const val P_APPS = "apps"
     private const val P_GRACE = "grace_min"
-    private const val P_NOTICE = "notice"
     const val DEFAULT_GRACE_MIN = 2
 
     fun apps(ctx: Context): Set<String> = prefs(ctx).getStringSet(P_APPS, emptySet())!!.toSet()
@@ -35,13 +36,25 @@ object Watch {
 
     fun setGraceMinutes(ctx: Context, min: Int) = prefs(ctx).edit().putInt(P_GRACE, min).apply()
 
-    /** Whether the "Auto-switch is on" notification shows. Off by default: it is noise. */
-    fun showNotice(ctx: Context) = prefs(ctx).getBoolean(P_NOTICE, false)
+    const val CHANNEL = "watch"
 
-    fun setShowNotice(ctx: Context, on: Boolean) {
-        prefs(ctx).edit().putBoolean(P_NOTICE, on).apply()
-        sync(ctx)  // the running service re-posts on the matching channel
+    /**
+     * Whether the "Auto-switch is on" notification shows. Android forces a foreground
+     * service's notification to at least low importance, so the app cannot hide it;
+     * only the user can, by turning the channel off in Settings (the watcher keeps running).
+     */
+    fun noticeShown(ctx: Context): Boolean {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        if (!nm.areNotificationsEnabled()) return false
+        val ch = nm.getNotificationChannel(CHANNEL) ?: return true
+        return ch.importance != NotificationManager.IMPORTANCE_NONE
     }
+
+    /** Opens the system screen where the user can turn that notification off or on. */
+    fun noticeSettings(ctx: Context) =
+        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+            .putExtra(Settings.EXTRA_CHANNEL_ID, CHANNEL)
 
     /** Usage access: lets the watcher see which app is on screen. */
     fun hasUsageAccess(ctx: Context): Boolean {

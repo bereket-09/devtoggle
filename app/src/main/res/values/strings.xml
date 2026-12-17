@@ -31,7 +31,6 @@
 
     <!-- Watcher -->
     <string name="channel_watch">Auto-switch for apps</string>
-    <string name="channel_watch_hidden">Auto-switch (hidden)</string>
     <string name="watch_title">Auto-switch is on</string>
     <plurals name="watch_text">
         <item quantity="one">Watching %d app</item>

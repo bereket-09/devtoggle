@@ -47,7 +47,7 @@ class Actions(
     val openUsageAccess: () -> Unit,
     val setWatch: (Boolean) -> Unit,
     val setGrace: (Int) -> Unit,
-    val setWatchNotice: (Boolean) -> Unit,
+    val openWatchNotice: () -> Unit,
     val openApps: () -> Unit,
     val closeApps: () -> Unit,
     val setApps: (Set<String>) -> Unit,

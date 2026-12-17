@@ -60,7 +60,7 @@ Some banking apps also refuse to open while an accessibility service is on, beca
 - **Edit** lists every installed service by name. Untick one to leave it on all the time.
 - The services DevToggle turned off are saved, so the list survives restarts. If you turn a service on by hand while in Normal mode, it gets added to the saved list rather than replacing it. If a service was uninstalled in the meantime, it's dropped.
 - It uses the same one-time permission, so there's nothing new to grant.
-- Restoring writes the service list first and then `accessibility_enabled=1`, because some phone makers' builds only restart services when that flag changes. Tested on Android 15: the restored service was running again straight away. If a service doesn't come back on your phone, turn it off and on once in Settings → Accessibility and tell us which phone it was.
+- Restoring writes the service list first and then `accessibility_enabled=1`, because some phone makers' builds only restart services when that flag changes. Tested on a Galaxy A34 (One UI, Android 17) with a Dynamic Island app, and on Android 15: the restored service was running again straight away. If a service doesn't come back on your phone, turn it off and on once in Settings → Accessibility and tell us which phone it was.
 
 ## Install
 

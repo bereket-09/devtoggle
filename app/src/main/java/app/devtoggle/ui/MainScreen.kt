@@ -3,6 +3,31 @@
 package app.devtoggle.ui
 
 import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
@@ -72,31 +97,59 @@ import app.devtoggle.R
 import app.devtoggle.Status
 import kotlinx.coroutines.delay
 
+private enum class Tab(val label: String) { Home("Home"), Auto("Automatic"), More("More") }
+
+// Kept outside MainScreen so opening a picker and coming back returns to the same tab.
+private val currentTab = mutableStateOf(Tab.Home)
+
 @Composable
 fun MainScreen(s: Snapshot, a: Actions) {
     // Switching debugging off drops a live adb session: ask first.
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
     val guard: (() -> Unit) -> Unit = { act -> if (s.adbInUse) pending = act else act() }
+    var tab by currentTab
+    BackHandler(enabled = tab != Tab.Home) { tab = Tab.Home }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Header()
-        Hero(s, onSwitch = { if (s.state.dev) guard(a.normal) else a.dev() })
-        Debugging(s)
-        if (s.revertAt > 0) TimerRunning(s.revertAt, a) else TimerCard(a, guard)
-        AutoCard(s, a)
-        A11yCard(s, a)
-        if (!s.tileAdded || !s.notificationsOn) Checklist(s, a)
-        MoreWays(s, a)
-        Footer()
-        Spacer(Modifier.height(8.dp))
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = { BottomBar(tab, setupLeft = !s.tileAdded || !s.notificationsOn) { tab = it } },
+    ) { inner ->
+        AnimatedContent(
+            targetState = tab,
+            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+            label = "tab",
+            modifier = Modifier.padding(inner),
+        ) { t ->
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                when (t) {
+                    Tab.Home -> {
+                        Header()
+                        Hero(s, onSwitch = { if (s.state.dev) guard(a.normal) else a.dev() })
+                        RightNow(s)
+                        if (s.revertAt > 0) TimerRunning(s.revertAt, a) else TimerCard(a, guard)
+                    }
+                    Tab.Auto -> {
+                        PageTitle("Automatic", "Let DevToggle switch for you.")
+                        AutoCard(s, a)
+                        A11yCard(s, a)
+                    }
+                    Tab.More -> {
+                        PageTitle("More", "Other ways to switch, and setup.")
+                        if (!s.tileAdded || !s.notificationsOn) Checklist(s, a)
+                        MoreWays(s, a)
+                        About()
+                        Footer()
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+        }
     }
 
     pending?.let { act ->
@@ -118,6 +171,35 @@ fun MainScreen(s: Snapshot, a: Actions) {
 }
 
 @Composable
+private fun BottomBar(tab: Tab, setupLeft: Boolean, onSelect: (Tab) -> Unit) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp) {
+        Tab.entries.forEach { t ->
+            NavigationBarItem(
+                selected = tab == t,
+                onClick = { onSelect(t) },
+                icon = {
+                    val icon = @Composable {
+                        when (t) {
+                            Tab.Home -> Icon(Icons.Filled.Home, null)
+                            Tab.Auto -> Icon(painterResource(R.drawable.ic_auto), null)
+                            Tab.More -> Icon(Icons.Filled.Settings, null)
+                        }
+                    }
+                    if (t == Tab.More && setupLeft) BadgedBox(badge = { Badge(containerColor = devColor()) }) { icon() }
+                    else icon()
+                },
+                label = { Text(t.label) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.onSurface,
+                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
 private fun Header() {
     Row(
         Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 2.dp, start = 4.dp),
@@ -130,57 +212,51 @@ private fun Header() {
 }
 
 @Composable
+private fun PageTitle(title: String, subtitle: String) {
+    Column(Modifier.padding(start = 4.dp, top = 16.dp, bottom = 2.dp)) {
+        Text(title, style = MaterialTheme.typography.headlineMedium)
+        Spacer(Modifier.height(2.dp))
+        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
 private fun Hero(s: Snapshot, onSwitch: () -> Unit) {
     val dev = s.state.dev
-    val accent by animateColorAsState(if (dev) devColor() else normalColor(), label = "accent")
-    val other = if (dev) normalColor() else devColor()
+    val accent by animateColorAsState(if (dev) devColor() else normalColor(), tween(400), label = "accent")
     Surface(shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-        Box(Modifier.background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.20f), Color.Transparent)))) {
-            Column(Modifier.padding(22.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(
-                        painterResource(if (dev) R.drawable.ic_code else R.drawable.ic_shield),
-                        accent, size = 56.dp, iconSize = 28.dp,
-                        shape = RoundedCornerShape(18.dp),
-                    )
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            if (dev) "Dev mode" else "Normal mode",
-                            style = MaterialTheme.typography.headlineMedium,
-                        )
-                        Text(
-                            if (dev) "Developer options on" else "Developer options off",
-                            style = MaterialTheme.typography.bodyMedium, color = accent,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                    Switch(
-                        checked = dev,
-                        onCheckedChange = { onSwitch() },
-                        colors = SwitchDefaults.colors(
-                            checkedTrackColor = devColor(),
-                            checkedThumbColor = Color.White,
-                            uncheckedTrackColor = normalColor().copy(alpha = 0.25f),
-                            uncheckedThumbColor = normalColor(),
-                            uncheckedBorderColor = Color.Transparent,
-                        ),
-                    )
-                }
-                Spacer(Modifier.height(14.dp))
+        Box(Modifier.background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.22f), Color.Transparent)))) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 26.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    if (dev) "DEV MODE" else "NORMAL MODE",
+                    style = MaterialTheme.typography.labelLarge, color = accent,
+                    fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
+                )
+                Spacer(Modifier.height(22.dp))
+                ModeButton(dev, accent, onSwitch)
+                Spacer(Modifier.height(22.dp))
+                Text(
+                    if (dev) "Developer options are on" else "Developer options are off",
+                    style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(6.dp))
                 Text(
                     when {
-                        dev -> "Some apps refuse to open while Developer options are on. Switch to Normal mode first."
-                        s.revertAt > 0 -> "Apps that check for Developer options should open. Dev mode comes back at ${Status.time(s.revertAt)}."
+                        dev -> "Some apps refuse to open like this. Tap the button to switch to Normal mode."
+                        s.revertAt > 0 -> "Apps that check should open now. Dev mode comes back at ${Status.time(s.revertAt)}."
                         s.autoNormal -> "Switched by Auto-switch. Dev mode comes back a few minutes after you leave the app."
-                        else -> "Your phone looks like a normal one to other apps. Your developer settings are kept for when you switch back."
+                        else -> "Your phone looks like a normal one to other apps. Tap the button to bring Dev mode back."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
                 )
                 AnimatedVisibility(dev && s.adbInUse) {
                     Column {
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(14.dp))
                         Notice(
                             rememberVector(Icons.Filled.Warning),
                             "adb is connected. Normal mode will disconnect it.",
@@ -188,52 +264,103 @@ private fun Hero(s: Snapshot, onSwitch: () -> Unit) {
                         )
                     }
                 }
-                Spacer(Modifier.height(18.dp))
-                Button(
-                    onClick = onSwitch,
-                    modifier = Modifier.fillMaxWidth().height(56.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = other, contentColor = OnAccent),
-                ) {
-                    Icon(
-                        painterResource(if (dev) R.drawable.ic_shield else R.drawable.ic_code),
-                        null, Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        if (dev) "Switch to Normal mode" else "Switch to Dev mode",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
+            }
+        }
+    }
+}
+
+/** The big round switch: a breathing ring around the current mode's icon. */
+@Composable
+private fun ModeButton(dev: Boolean, accent: Color, onClick: () -> Unit) {
+    val breathe by rememberInfiniteTransition(label = "ring").animateFloat(
+        initialValue = 0.94f, targetValue = 1.04f,
+        animationSpec = infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "scale",
+    )
+    Box(Modifier.size(184.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(184.dp).graphicsLayer { scaleX = breathe; scaleY = breathe }
+                .clip(CircleShape).background(accent.copy(alpha = 0.10f))
+        )
+        Box(Modifier.size(144.dp).clip(CircleShape).background(accent.copy(alpha = 0.18f)))
+        Box(
+            Modifier
+                .size(108.dp)
+                .clip(CircleShape)
+                .background(Brush.linearGradient(listOf(accent, accent.copy(alpha = 0.78f))))
+                .clickable(onClickLabel = if (dev) "Switch to Normal mode" else "Switch to Dev mode", onClick = onClick)
+                .semantics { role = Role.Button },
+            contentAlignment = Alignment.Center,
+        ) {
+            Crossfade(dev, label = "icon") { d ->
+                Icon(
+                    painterResource(if (d) R.drawable.ic_code else R.drawable.ic_shield),
+                    contentDescription = if (d) "Dev mode. Tap to switch to Normal mode" else "Normal mode. Tap to switch to Dev mode",
+                    tint = OnAccent, modifier = Modifier.size(46.dp),
+                )
             }
         }
     }
 }
 
 @Composable
-private fun Debugging(s: Snapshot) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatTile(rememberVector(Icons.Filled.Build), "Developer\noptions", s.state.dev, Modifier.weight(1f))
-        StatTile(painterResource(R.drawable.ic_usb), "USB\ndebugging", s.state.adb, Modifier.weight(1f))
+private fun RightNow(s: Snapshot) {
+    SectionCard(title = "Right now") {
+        StatusRow(rememberVector(Icons.Filled.Build), "Developer options", s.state.dev)
+        StatusRow(painterResource(R.drawable.ic_usb), "USB debugging", s.state.adb)
         if (Build.VERSION.SDK_INT >= 30) {
-            StatTile(painterResource(R.drawable.ic_wifi), "Wireless\ndebugging", s.state.adbWifi, Modifier.weight(1f))
+            StatusRow(painterResource(R.drawable.ic_wifi), "Wireless debugging", s.state.adbWifi)
+        }
+        if (s.a11yServices.isNotEmpty()) {
+            val n = s.a11yEnabled.size
+            StatusRow(
+                rememberVector(Icons.Filled.Face),
+                if (n == 0) "Accessibility services" else if (n == 1) "Accessibility services (1)" else "Accessibility services ($n)",
+                n > 0,
+            )
         }
     }
 }
 
 @Composable
-private fun StatTile(icon: androidx.compose.ui.graphics.painter.Painter, label: String, on: Boolean, modifier: Modifier) {
-    val c = if (on) devColor() else MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(modifier, shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.padding(14.dp)) {
-            Icon(icon, null, tint = c, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.height(10.dp))
-            Text(
-                label, style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = 2,
-            )
-            Spacer(Modifier.height(6.dp))
-            StatePill(on, devColor())
+private fun StatusRow(icon: androidx.compose.ui.graphics.painter.Painter, label: String, on: Boolean) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            icon, null, Modifier.size(20.dp),
+            tint = if (on) devColor() else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.width(14.dp))
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        StatePill(on, devColor())
+    }
+}
+
+@Composable
+private fun About() {
+    val ctx = LocalContext.current
+    val version = remember {
+        runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: ""
+    }
+    SectionCard(title = "About") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AppLogo(40.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text("DevToggle $version", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "Open source. Report issues or read the code on GitHub.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextButton({
+                runCatching {
+                    ctx.startActivity(
+                        android.content.Intent(
+                            android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse("https://github.com/bereket-09/devtoggle"),
+                        )
+                    )
+                }
+            }) { Text("GitHub") }
         }
     }
 }

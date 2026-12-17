@@ -4,13 +4,17 @@
 
 Many banking, payment, government-ID and streaming apps refuse to open while Developer options are on. If you build Android apps, you keep switching them off before opening those apps and then tapping "Build number" seven times to get them back. DevToggle replaces that with one tap, and can do it for you automatically.
 
+**[Download the APK](https://github.com/bereket-09/devtoggle/releases/latest)**, then do the [one-time setup](#one-time-setup).
+
 <p align="center">
   <img src="docs/screenshots/dev-mode.png" width="260" alt="Dev mode">
   &nbsp;
   <img src="docs/screenshots/normal-mode.png" width="260" alt="Normal mode">
   &nbsp;
-  <img src="docs/screenshots/tile-and-notification.png" width="260" alt="Quick Settings tile and status notification">
+  <img src="docs/screenshots/automatic.png" width="260" alt="Automatic tab">
 </p>
+
+The app has three tabs: **Home** (the big round button switches modes, with what's on right now and the timer), **Automatic** (auto-switch for apps, accessibility services) and **More** (tile, widget, shortcuts, setup).
 
 ## What it does
 
@@ -27,17 +31,19 @@ The app writes the three system settings behind these switches directly (`develo
 
 ### Ways to switch
 
+<img src="docs/screenshots/tile-and-notification.png" width="300" align="right" alt="Quick Settings tile and status notification">
+
 - **Quick Settings tile.** Swipe down and tap it. The tile is lit with `</>` in Dev mode and shows a shield in Normal mode. Long-press it to open the app.
 - **Status notification.** Every switch posts a notification. In Normal mode it stays in the shade, with **Dev mode** and **Dev in 10 min** buttons.
 - **Normal mode for a while.** Pick 5, 10 or 30 minutes or an hour. Dev mode comes back by itself, even after a reboot.
 - **Home-screen widget.** A 1×1 DEV / NORMAL button.
 - **App icon shortcuts.** Long-press the DevToggle icon for Normal mode, Normal 10 min, Dev mode and Toggle. Automation apps can send `app.devtoggle.shortcut.NORMAL_TIMED` with an int extra `minutes` (1–240) for a different length.
 
+<br clear="right">
+
 ### Auto-switch for apps (optional, off by default)
 
 <p align="center">
-  <img src="docs/screenshots/auto-switch.png" width="260" alt="Auto-switch card">
-  &nbsp;
   <img src="docs/screenshots/app-picker.png" width="260" alt="Choosing apps">
 </p>
 
@@ -50,9 +56,7 @@ An app that checks the moment it starts can still notice before the switch happe
 ### Accessibility services (on by default)
 
 <p align="center">
-  <img src="docs/screenshots/accessibility.png" width="300" alt="Accessibility services card">
-  &nbsp;
-  <img src="docs/screenshots/accessibility-picker.png" width="300" alt="Choosing which services turn off">
+  <img src="docs/screenshots/accessibility-picker.png" width="360" alt="Choosing which services turn off">
 </p>
 
 Some banking apps also refuse to open while an accessibility service is on, because malware uses them to read the screen. Normal mode turns accessibility services off and Dev mode turns them back on, so apps like Dynamic Island-style overlays come back by themselves. This also happens with Auto-switch, shortcuts and the timer.
@@ -64,12 +68,24 @@ Some banking apps also refuse to open while an accessibility service is on, beca
 
 ## Install
 
+Download `devtoggle-<version>.apk` from the [latest release](https://github.com/bereket-09/devtoggle/releases/latest) and open it on your phone, allowing installs from your browser or file manager if Android asks. Or install it from your computer:
+
+```bash
+adb install devtoggle-1.2.apk
+```
+
+The release APK is signed with the project's own key. A build you make yourself uses a different key, so Android won't install one over the other: uninstall first, then grant the permission again.
+
+### Build it yourself
+
 You need JDK 17+ and the Android SDK (set `sdk.dir` in `local.properties`).
 
 ```bash
 ./gradlew assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
+
+Release builds are signed when a git-ignored `keystore.properties` (with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`) is present; otherwise `assembleRelease` gives an unsigned APK.
 
 ## One-time setup
 
@@ -120,4 +136,4 @@ Kotlin, Jetpack Compose (Material 3), no other dependencies. minSdk 26, targetSd
 | `Watch.kt`, `WatchService.kt` | Auto-switch for apps (foreground service, Usage access) |
 | `ShortcutActivity.kt` | App icon shortcuts and per-app Normal-mode shortcuts |
 | `ToggleWidget.kt` | Home-screen widget |
-| `ui/` | Compose screens: setup, main, app picker, accessibility picker |
+| `ui/` | Compose screens: setup, main (Home / Automatic / More tabs), app picker, accessibility picker |

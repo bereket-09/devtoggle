@@ -308,6 +308,7 @@ private fun RightNow(s: Snapshot) {
     SectionCard(title = "Right now") {
         StatusRow(rememberVector(Icons.Filled.Build), "Developer options", s.state.dev)
         StatusRow(painterResource(R.drawable.ic_usb), "USB debugging", s.state.adb)
+        StatusRow(painterResource(R.drawable.ic_timer), "Stay awake", s.state.stayAwake)
         if (Build.VERSION.SDK_INT >= 30) {
             StatusRow(painterResource(R.drawable.ic_wifi), "Wireless debugging", s.state.adbWifi)
         }
@@ -319,7 +320,6 @@ private fun RightNow(s: Snapshot) {
                 n > 0,
             )
         }
-        StatusRow(painterResource(R.drawable.ic_timer), "Stay awake", s.state.stayAwake)
     }
 }
 

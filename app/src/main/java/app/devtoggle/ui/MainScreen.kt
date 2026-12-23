@@ -319,6 +319,7 @@ private fun RightNow(s: Snapshot) {
                 n > 0,
             )
         }
+        StatusRow(painterResource(R.drawable.ic_timer), "Stay awake", s.state.stayAwake)
     }
 }
 

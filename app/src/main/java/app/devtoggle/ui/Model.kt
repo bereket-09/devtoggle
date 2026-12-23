@@ -56,4 +56,5 @@ class Actions(
     val openA11y: () -> Unit,
     val closeA11y: () -> Unit,
     val setA11yKeep: (Set<String>) -> Unit,
+    val setStayAwake: (Boolean) -> Unit,
 )

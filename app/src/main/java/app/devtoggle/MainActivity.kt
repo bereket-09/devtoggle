@@ -93,6 +93,7 @@ class MainActivity : ComponentActivity() {
             openA11y = { showA11y = true },
             closeA11y = { showA11y = false; refresh() },
             setA11yKeep = { A11y.setKeep(this, it); refresh() },
+            setStayAwake = { DevMode.setStayAwake(this, it); refresh() },
         )
     }
 
@@ -117,7 +118,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        for (key in listOf(DevMode.KEY_DEV, DevMode.KEY_ADB, DevMode.KEY_ADB_WIFI)) {
+        for (key in listOf(DevMode.KEY_DEV, DevMode.KEY_ADB, DevMode.KEY_ADB_WIFI, DevMode.KEY_STAY_AWAKE)) {
             contentResolver.registerContentObserver(Settings.Global.getUriFor(key), false, observer)
         }
         // Accessibility services turned on or off in Settings

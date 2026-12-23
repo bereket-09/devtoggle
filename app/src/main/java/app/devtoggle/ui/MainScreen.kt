@@ -138,6 +138,7 @@ fun MainScreen(s: Snapshot, a: Actions) {
                         PageTitle("Automatic", "Let DevToggle switch for you.")
                         AutoCard(s, a)
                         A11yCard(s, a)
+                        StayAwakeCard(s, a)
                     }
                     Tab.More -> {
                         PageTitle("More", "Other ways to switch, and setup.")
@@ -607,6 +608,21 @@ private fun A11yCard(s: Snapshot, a: Actions) {
             )
         }
     }
+}
+
+@Composable
+private fun StayAwakeCard(s: Snapshot, a: Actions) {
+    SectionCard(
+        title = "Stay awake",
+        subtitle = "Keep the screen on while charging.",
+        trailing = {
+            Switch(
+                checked = s.state.stayAwake,
+                onCheckedChange = a.setStayAwake,
+                colors = SwitchDefaults.colors(checkedTrackColor = normalColor(), checkedThumbColor = Color.White),
+            )
+        },
+    ) {}
 }
 
 @Composable

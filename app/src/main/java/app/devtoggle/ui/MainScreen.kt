@@ -138,6 +138,7 @@ fun MainScreen(s: Snapshot, a: Actions) {
                         PageTitle("Automatic", "Let DevToggle switch for you.")
                         AutoCard(s, a)
                         A11yCard(s, a)
+                        StayAwakeCard(s, a)
                     }
                     Tab.More -> {
                         PageTitle("More", "Other ways to switch, and setup.")
@@ -307,6 +308,7 @@ private fun RightNow(s: Snapshot) {
     SectionCard(title = "Right now") {
         StatusRow(rememberVector(Icons.Filled.Build), "Developer options", s.state.dev)
         StatusRow(painterResource(R.drawable.ic_usb), "USB debugging", s.state.adb)
+        StatusRow(painterResource(R.drawable.ic_timer), "Stay awake", s.state.stayAwake)
         if (Build.VERSION.SDK_INT >= 30) {
             StatusRow(painterResource(R.drawable.ic_wifi), "Wireless debugging", s.state.adbWifi)
         }
@@ -607,6 +609,21 @@ private fun A11yCard(s: Snapshot, a: Actions) {
             )
         }
     }
+}
+
+@Composable
+private fun StayAwakeCard(s: Snapshot, a: Actions) {
+    SectionCard(
+        title = "Stay awake",
+        subtitle = "Keep the screen on while charging.",
+        trailing = {
+            Switch(
+                checked = s.state.stayAwake,
+                onCheckedChange = a.setStayAwake,
+                colors = SwitchDefaults.colors(checkedTrackColor = normalColor(), checkedThumbColor = Color.White),
+            )
+        },
+    ) {}
 }
 
 @Composable

@@ -21,13 +21,19 @@ object DevMode {
     const val KEY_DEV = "development_settings_enabled"   // Settings.Global.DEVELOPMENT_SETTINGS_ENABLED
     const val KEY_ADB = "adb_enabled"                    // Settings.Global.ADB_ENABLED
     const val KEY_ADB_WIFI = "adb_wifi_enabled"          // Android 11+, hidden constant
+    const val KEY_STAY_AWAKE = "stay_on_while_plugged_in" // Settings.Global.STAY_ON_WHILE_PLUGGED_IN
+
+    private const val STAY_AWAKE_PLUGGED =
+        BatteryManager.BATTERY_PLUGGED_AC or
+            BatteryManager.BATTERY_PLUGGED_USB or
+            BatteryManager.BATTERY_PLUGGED_WIRELESS
 
     private const val PREFS = "devtoggle"
     private const val P_SAVED_ADB = "saved_adb"
     private const val P_SAVED_ADB_WIFI = "saved_adb_wifi"
     private const val P_AUTO_NORMAL = "auto_normal"
 
-    data class State(val dev: Boolean, val adb: Boolean, val adbWifi: Boolean)
+    data class State(val dev: Boolean, val adb: Boolean, val adbWifi: Boolean, val stayAwake: Boolean)
 
     fun hasPermission(ctx: Context): Boolean =
         ctx.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
@@ -41,7 +47,15 @@ object DevMode {
             dev = Settings.Global.getInt(cr, KEY_DEV, 0) == 1,
             adb = Settings.Global.getInt(cr, KEY_ADB, 0) == 1,
             adbWifi = Build.VERSION.SDK_INT >= 30 && Settings.Global.getInt(cr, KEY_ADB_WIFI, 0) == 1,
+            stayAwake = Settings.Global.getInt(cr, KEY_STAY_AWAKE, 0) != 0,
         )
+    }
+
+    /** Turn Android's "Stay awake" developer option on or off (keeps screen on while charging). */
+    fun setStayAwake(ctx: Context, on: Boolean): Boolean {
+        if (!hasPermission(ctx)) return false
+        Settings.Global.putInt(ctx.contentResolver, KEY_STAY_AWAKE, if (on) STAY_AWAKE_PLUGGED else 0)
+        return true
     }
 
     fun isDev(ctx: Context) = state(ctx).dev

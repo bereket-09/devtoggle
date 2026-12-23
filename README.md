@@ -71,7 +71,7 @@ Some banking apps also refuse to open while an accessibility service is on, beca
 Download `devtoggle-<version>.apk` from the [latest release](https://github.com/bereket-09/devtoggle/releases/latest) and open it on your phone, allowing installs from your browser or file manager if Android asks. Or install it from your computer:
 
 ```bash
-adb install devtoggle-1.2.apk
+adb install devtoggle-1.3.apk
 ```
 
 The release APK is signed with the project's own key. A build you make yourself uses a different key, so Android won't install one over the other: uninstall first, then grant the permission again.
